@@ -129,25 +129,21 @@ public class ExerciseController {
         if (jdbcTemplate.queryForList("SELECT * FROM student WHERE id = ?", studentId).isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "Étudiant introuvable"));
         }
-        List<Map<String, Object>> started = jdbcTemplate.queryForList(
-                "SELECT started_at FROM exercise_start WHERE exercise_id = ? AND student_id = ?", id, studentId);
-        java.time.LocalDateTime startedAt;
-        int status;
-        if (started.isEmpty()) {
-            startedAt = java.time.LocalDateTime.now();
-            jdbcTemplate.update("INSERT INTO exercise_start (exercise_id, student_id, started_at) VALUES (?, ?, ?)",
-                    id, studentId, java.sql.Timestamp.valueOf(startedAt));
-            status = 201;
-        } else {
-            startedAt = ((java.sql.Timestamp) started.get(0).get("started_at")).toLocalDateTime();
-            status = 200;
-        }
+        java.time.LocalDateTime requestedStart = java.time.LocalDateTime.now();
+        int inserted = jdbcTemplate.update(
+                "INSERT INTO exercise_start (exercise_id, student_id, started_at) VALUES (?, ?, ?) "
+                        + "ON CONFLICT (exercise_id, student_id) DO NOTHING",
+                id, studentId, java.sql.Timestamp.valueOf(requestedStart));
+        java.sql.Timestamp storedStart = jdbcTemplate.queryForObject(
+                "SELECT started_at FROM exercise_start WHERE exercise_id = ? AND student_id = ?",
+                java.sql.Timestamp.class, id, studentId);
+        java.time.LocalDateTime startedAt = storedStart.toLocalDateTime();
         Map<String, Object> result = new HashMap<>();
         result.put("exerciseId", id);
         result.put("studentId", studentId);
         result.put("startedAt", startedAt);
         result.put("durationMinutes", duration);
         result.put("endsAt", startedAt.plusMinutes(duration));
-        return ResponseEntity.status(status).body(result);
+        return ResponseEntity.status(inserted == 1 ? 201 : 200).body(result);
     }
 }

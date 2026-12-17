@@ -28,6 +28,10 @@ public class Exercise {
         return grade.max(BigDecimal.ZERO);
     }
 
+    public static boolean isTimeOver(LocalDateTime startedAt, LocalDateTime submittedAt, Integer durationMinutes) {
+        return durationMinutes != null && submittedAt.isAfter(startedAt.plusMinutes(durationMinutes));
+    }
+
     public Long getId() {
         return id;
     }

@@ -73,7 +73,7 @@ public class SubmissionController {
                         "Cet exercice est minuté : démarrez-le avec POST /exercises/" + id + "/start avant de soumettre"));
             }
             LocalDateTime startedAt = ((Timestamp) starts.get(0).get("started_at")).toLocalDateTime();
-            if (now.isAfter(startedAt.plusMinutes(duration))) {
+            if (Exercise.isTimeOver(startedAt, now, duration)) {
                 return ResponseEntity.status(422).body(Map.of("error",
                         "Temps écoulé : l'exercice durait " + duration + " minutes et a été démarré à " + startedAt));
             }

@@ -25,3 +25,14 @@ Pourquoi : l'envoi direct dans le contrôleur couplait la notation au canal SMS 
 Vérification : `mvn test` réussit la compilation (aucun test automatisé n'existe). En fonctionnement normal, noter la soumission 5 renvoie HTTP 200, affiche le SMS au numéro de Felix et envoie l'email visible dans Mailpit. Avec `kilasy.sms.simulate-failure=true`, le fournisseur lève une `IllegalStateException` ; l'API renvoie toujours HTTP 200, la note et le commentaire sont persistés en base, et l'email est envoyé.
 
 - Fichiers modifiés pour C2 : `SubmissionController.java`, `KilasyApplication.java`, `JOURNAL-IA.md`.
+
+## Changement : exercices minutés (C3)
+
+### Échange 1 — 17/12/2026, 20:52
+Demande : « Ajouter des exercices à durée limitée, démarrer le chronomètre à l'ouverture, refuser une soumission après expiration, garder la pénalité C1 et afficher le temps utilisé dans le relevé. »
+Proposition : conserver le schéma et les contrôleurs existants, rendre l'enregistrement du début idempotent et atomique, centraliser la vérification de l'expiration et tester cette règle avec la pénalité C1.
+Décision : gardé. Un redémarrage ou deux démarrages simultanés réutilisent le même `started_at`; les exercices sans durée ne sont pas concernés.
+Pourquoi : le code C3 existant acceptait déjà le parcours courant, mais une collision entre démarrages simultanés pouvait faire échouer une requête. La vérification temporelle était aussi directement intégrée au contrôleur.
+Vérification : `mvn test` réussit avec 3 tests ciblés. Les tests HTTP confirment qu'un seul démarrage est créé lors de deux appels concurrents (`201` et `200`, même `startedAt`), qu'une soumission après expiration renvoie `422`, qu'une durée seule et un exercice non minuté restent utilisables, et que le relevé indique `timeUsedMinutes` (7 minutes dans le cas vérifié). Les soumissions valides renvoient `201`; les enregistrements temporaires créés pour ces essais ont été supprimés.
+
+- Fichiers modifiés pour C3 : `Exercise.java`, `ExerciseController.java`, `SubmissionController.java`, `pom.xml`, `ExerciseTimerTest.java`, `JOURNAL-IA.md`.
