@@ -29,6 +29,9 @@ public class SubmissionController {
     @Autowired
     private JavaMailSender mailSender;
 
+    @Autowired
+    private SmsNotifier smsNotifier;
+
     @PostMapping("/exercises/{id}/submissions")
     public ResponseEntity<?> submit(@PathVariable long id, @RequestBody Map<String, Object> body) {
         if (body.get("studentId") == null) {
@@ -149,8 +152,9 @@ public class SubmissionController {
         LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
         boolean late = deadline != null && submittedAt.toLocalDate().isAfter(deadline);
 
-        double grade = Exercise.calculateGrade(BigDecimal.valueOf(points), (BigDecimal) row.get("max_points"),
-                deadline, submittedAt).doubleValue();
+        BigDecimal calculatedGrade = Exercise.calculateGrade(BigDecimal.valueOf(points),
+                (BigDecimal) row.get("max_points"), deadline, submittedAt);
+        double grade = calculatedGrade.doubleValue();
 
         // notify the student by email
         String fullName = (String) row.get("full_name");
@@ -170,9 +174,11 @@ public class SubmissionController {
         mailSender.send(message);
         System.out.println("Email de note envoyé à " + row.get("email"));
 
-        // notify the student by SMS (simulated: the provider is not chosen yet)
-        System.out.println("[SMS] " + row.get("phone") + " : Votre note pour « " + title
-                + " » est disponible : " + String.valueOf(grade).replace('.', ',') + "/20.");
+        try {
+            smsNotifier.gradePublished((String) row.get("phone"), title, calculatedGrade);
+        } catch (RuntimeException exception) {
+            System.err.println("Échec de l'envoi du SMS pour la soumission " + id + " : " + exception.getMessage());
+        }
 
         Map<String, Object> result = new HashMap<>();
         result.put("id", id);
@@ -182,5 +188,10 @@ public class SubmissionController {
         result.put("late", late);
         result.put("feedback", feedback);
         return ResponseEntity.ok(result);
+    }
+
+    @FunctionalInterface
+    public interface SmsNotifier {
+        void gradePublished(String phone, String exerciseTitle, BigDecimal grade);
     }
 }

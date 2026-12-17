@@ -14,3 +14,14 @@ Vérification : `mvn test` compile le projet mais ne trouve aucun test existant.
 ## Bilan
 - Fichiers modifiés : `Exercise.java`, `SubmissionController.java`, `GradeReport.java`, `CsvExport.java`.
 - Fichier ajouté pour le journal demandé : `JOURNAL-IA.md`.
+
+## Changement : notification par SMS (C2)
+
+### Échange 1 — 17/12/2026, 20:31
+Demande : « À la publication d'une note, conserver l'email et simuler aussi un SMS ; une panne SMS ne doit pas empêcher la publication, et le fournisseur doit pouvoir changer sans modifier la notation. »
+Proposition : faire dépendre la correction d'une interface `SmsNotifier`, fournir un simulateur par configuration Spring et isoler son échec dans un `try/catch` après l'enregistrement de la note.
+Décision : gardé. Le simulateur est configurable avec `kilasy.sms.simulate-failure=true` pour vérifier la panne sans changer le code de notation.
+Pourquoi : l'envoi direct dans le contrôleur couplait la notation au canal SMS et une exception pouvait interrompre la réponse.
+Vérification : `mvn test` réussit la compilation (aucun test automatisé n'existe). En fonctionnement normal, noter la soumission 5 renvoie HTTP 200, affiche le SMS au numéro de Felix et envoie l'email visible dans Mailpit. Avec `kilasy.sms.simulate-failure=true`, le fournisseur lève une `IllegalStateException` ; l'API renvoie toujours HTTP 200, la note et le commentaire sont persistés en base, et l'email est envoyé.
+
+- Fichiers modifiés pour C2 : `SubmissionController.java`, `KilasyApplication.java`, `JOURNAL-IA.md`.
