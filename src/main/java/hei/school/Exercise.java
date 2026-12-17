@@ -1,90 +1,49 @@
 package hei.school;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import hei.school.domain.SubmissionWindow;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "exercise")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Exercise {
 
-    private Long id;
-    private Long teacherId;
-    private String title;
-    private String description;
-    private double maxPoints;
-    private LocalDate deadline;
-    private Integer durationMinutes;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    public static BigDecimal calculateGrade(BigDecimal rawPoints, BigDecimal maxPoints, LocalDate deadline,
-            LocalDateTime submittedAt) {
-        long daysLate = deadline == null || !submittedAt.toLocalDate().isAfter(deadline)
-                ? 0
-                : ChronoUnit.DAYS.between(deadline, submittedAt.toLocalDate());
-        BigDecimal penalty = BigDecimal.valueOf(Math.min(daysLate, 5), 1);
-        BigDecimal grade = rawPoints.multiply(BigDecimal.valueOf(20))
-                .multiply(BigDecimal.ONE.subtract(penalty))
-                .divide(maxPoints, 1, RoundingMode.HALF_UP);
-        return grade.max(BigDecimal.ZERO);
-    }
+	@Column(name = "teacher_id", nullable = false)
+	private Long teacherId;
 
-    public static boolean isTimeOver(LocalDateTime startedAt, LocalDateTime submittedAt, Integer durationMinutes) {
-        return durationMinutes != null && submittedAt.isAfter(startedAt.plusMinutes(durationMinutes));
-    }
+	@Column(nullable = false, length = 200)
+	private String title;
 
-    public Long getId() {
-        return id;
-    }
+	@Column(columnDefinition = "text")
+	private String description;
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+	@Column(name = "max_points", nullable = false, precision = 5, scale = 2)
+	private BigDecimal maxPoints;
 
-    public Long getTeacherId() {
-        return teacherId;
-    }
+	private LocalDate deadline;
 
-    public void setTeacherId(Long teacherId) {
-        this.teacherId = teacherId;
-    }
+	@Column(name = "duration_minutes")
+	private Integer durationMinutes;
 
-    public String getTitle() {
-        return title;
-    }
+	public SubmissionWindow window() {
+		return new SubmissionWindow(deadline, durationMinutes);
+	}
 
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public double getMaxPoints() {
-        return maxPoints;
-    }
-
-    public void setMaxPoints(double maxPoints) {
-        this.maxPoints = maxPoints;
-    }
-
-    public LocalDate getDeadline() {
-        return deadline;
-    }
-
-    public void setDeadline(LocalDate deadline) {
-        this.deadline = deadline;
-    }
-
-    public Integer getDurationMinutes() {
-        return durationMinutes;
-    }
-
-    public void setDurationMinutes(Integer durationMinutes) {
-        this.durationMinutes = durationMinutes;
-    }
 }

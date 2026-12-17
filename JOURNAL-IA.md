@@ -36,3 +36,25 @@ Pourquoi : le code C3 existant acceptait déjà le parcours courant, mais une co
 Vérification : `mvn test` réussit avec 3 tests ciblés. Les tests HTTP confirment qu'un seul démarrage est créé lors de deux appels concurrents (`201` et `200`, même `startedAt`), qu'une soumission après expiration renvoie `422`, qu'une durée seule et un exercice non minuté restent utilisables, et que le relevé indique `timeUsedMinutes` (7 minutes dans le cas vérifié). Les soumissions valides renvoient `201`; les enregistrements temporaires créés pour ces essais ont été supprimés.
 
 - Fichiers modifiés pour C3 : `Exercise.java`, `ExerciseController.java`, `SubmissionController.java`, `pom.xml`, `ExerciseTimerTest.java`, `JOURNAL-IA.md`.
+
+## Changement : application des principes de conception
+
+### Échange 1 — 17/12/2026, 21:23
+Demande : « Appliquer au projet Kilasy les pratiques de clean code et les principes de conception vus dans le module. »
+Proposition : séparer les règles de notation et de durée dans `domain`, définir des ports dans `application`, isoler les adaptateurs JDBC et de notification dans `infrastructure`, puis tester ces règles sans démarrer Spring.
+Décision : gardé et adapté. J’ai ajouté `GradeRules`, `SubmissionWindow`, `ExerciseRepository`, `GradeNotifier` et leurs implémentations, remplacé l’injection par champs par l’injection constructeur et remplacé le `null` du relevé par `Optional`. J’ai conservé la configuration de panne SMS, rendu le démarrage du chronomètre atomique, et corrigé le comptage des retards à la seconde près.
+Pourquoi : ces frontières réduisent le couplage aux fournisseurs et à JDBC, donnent une place unique aux règles métier et rendent les dépendances visibles et substituables. La référence clean ne préservait pas l’idempotence atomique de C3 ni le paramètre de panne SMS ; je les ai donc maintenus.
+Vérification : `mvn test` réussit avec 17 tests unitaires ; ils couvrent la note plancher à zéro, les pénalités et arrondis, l’expiration des durées et la tolérance aux échecs des notifications non critiques. `git diff --check` ne signale pas d’erreur. Aucun test d’intégration ni démarrage de l’application n’a été effectué.
+
+- Fichiers concernés : contrôleurs et relevé existants, `KilasyApplication.java`, `JOURNAL-IA.md`, nouveaux packages `domain`, `application` et `infrastructure`, et tests associés.
+
+## Changement : injection constructeur, JPA et séparation MVC
+
+### Échange 1 — 17/12/2026, 21:26
+Demande : « Remplacer l'injection `@Autowired` par l'injection constructeur, utiliser Lombok, SRP et MVC, `JpaRepository` plutôt que `JdbcTemplate`, et éviter les classes utilitaires statiques. »
+Proposition : mapper les tables en entités JPA, déplacer les cas d'usage des contrôleurs vers des services, utiliser les repositories Spring Data et injecter le calcul de note comme service de domaine.
+Décision : gardé. Les contrôleurs restent responsables des routes et réponses HTTP, les services portent les cas d'usage, et les interfaces `JpaRepository` isolent les accès aux données. Lombok génère les constructeurs des dépendances et les accesseurs des entités. Le contrat atomique de démarrage C3 est conservé dans une requête native limitée au repository ; les notifications sont publiées seulement après le commit.
+Pourquoi : les responsabilités sont séparées et les dépendances visibles par constructeur ; les règles de notation ne reposent plus sur une méthode utilitaire statique, et une erreur de notification ne peut pas annuler une note déjà validée.
+Vérification : `mvn test` réussit avec 17 tests unitaires. Les contrôles HTTP sur le catalogue, le relevé, le détail d'une soumission et le CSV ont répondu `200`; démarrer le chronomètre d'un exercice non minuté renvoie `400` avec l'erreur attendue. Aucune soumission ni note n'a été créée ou modifiée pendant ces contrôles ; il ne s'agit pas d'une suite d'intégration automatisée.
+
+- Fichiers concernés : `pom.xml`, les contrôleurs et services, les entités JPA, les repositories Spring Data, la configuration Spring, `application.properties`, les tests et `JOURNAL-IA.md`.

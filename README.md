@@ -6,7 +6,8 @@ Production version: 1.3.0.
 
 ## Stack
 
-- Java 21, Spring Boot 4 (Web MVC, JDBC, Mail)
+- Java 21, Spring Boot 4 (Web MVC, Spring Data JPA, Mail)
+- Lombok for entity accessors and constructor injection
 - PostgreSQL 17
 - Maven
 
@@ -20,6 +21,10 @@ mvn spring-boot:run
 ```
 
 The API responds on http://localhost:8080.
+
+## Architecture
+
+The HTTP controllers handle routes and response codes, application services coordinate use cases, and Spring Data repositories own persistence. JPA entities map to the existing PostgreSQL schema; the grade and submission-window rules remain framework-independent domain objects.
 
 `docker compose` starts two services:
 
